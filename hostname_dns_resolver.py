@@ -23,6 +23,8 @@ def girdi_tipini_belirle(hedef):
         for parca in parcalar:
             if parca == "":
                 return "gecersiz"
+            if len(parca) > 1 and parca[0] == "0":
+                return "gecersiz"
             if int(parca) > 255:
                 return "gecersiz"
         return "ip"
@@ -57,23 +59,21 @@ def capraz_dogrula(sonuc):
                 sonuc["capraz_dogrulama"] = "Uyuşmazlık"
                 return
             ilk_ip = sonuc["ip_listesi"][0]
-            ters_ad = socket.gethostbyaddr(ilk_ip)[0]
+            try:
+                ters_ad = socket.gethostbyaddr(ilk_ip)[0]
+            except (socket.herror, socket.gaierror, socket.timeout):
+                sonuc["capraz_dogrulama"] = "PTR Kaydı Yok"
+                return
             dogrulama = socket.gethostbyname_ex(ters_ad)
             if ilk_ip in dogrulama[2]:
                 sonuc["capraz_dogrulama"] = "Doğrulandı"
             else:
                 sonuc["capraz_dogrulama"] = "Uyuşmazlık"
-    except socket.gaierror:
-        sonuc["capraz_dogrulama"] = "Uyuşmazlık"
-    except socket.herror:
-        if sonuc["tip"] == "ip":
-            sonuc["capraz_dogrulama"] = "Uyuşmazlık"
-        else:
-            sonuc["capraz_dogrulama"] = "PTR Kaydı Yok"
-    except socket.timeout:
+    except (socket.gaierror, socket.herror, socket.timeout):
         sonuc["capraz_dogrulama"] = "Uyuşmazlık"
 
 def hedefi_cozumle(hedef):
+    hedef = hedef.strip()
     socket.setdefaulttimeout(zaman_asimi_sn)
     sonuc = {"hedef": hedef, "tip": girdi_tipini_belirle(hedef)}
     sonuc["durum"] = "basarisiz"
@@ -135,7 +135,7 @@ def bulgu_degerlendir(sonuc):
 
 def kayit_uret(sonuc, severity, oneri):
     sorgu_tipi = {"ip": "Ters DNS (IP -> Hostname)", "alan_adi": "İleri DNS (Alan Adı -> IP)"}.get(sonuc["tip"], "Geçersiz Girdi")
-    durum = {"basarili": "Başarılı", "engellendi": "Engellendi"}.get(sonuc["durum"], "Başarısız")
+    durum = {"basarili": "Başarılı", "engellendi": "Engellendi", "zaman_asimi": "Zaman Aşımı"}.get(sonuc["durum"], "Başarısız")
     capraz = "Uygulanmadı"
     if sonuc["capraz_dogrulama"] in ("Doğrulandı", "Uyuşmazlık", "PTR Kaydı Yok"):
         capraz = sonuc["capraz_dogrulama"]
@@ -165,6 +165,8 @@ def gunluge_kaydet(yeni_kayitlar, dosya_adi):
                 okunan = json.load(dosya)
             if type(okunan) == dict:
                 eski_kayitlar = okunan.get("kayitlar", [])
+                if type(eski_kayitlar) != list:
+                    eski_kayitlar = []
         except (json.JSONDecodeError, OSError):
             eski_kayitlar = []
     kayitlar = eski_kayitlar + yeni_kayitlar
@@ -222,4 +224,5 @@ def ana_program():
     print("-" * 60)
     print("İşlem tamamlandı:", str(len(yeni_kayitlar)), "yeni kayıt", gunluk_dosyasi, "dosyasına eklendi.")
 
-ana_program()
+if __name__ == "__main__":
+    ana_program()
